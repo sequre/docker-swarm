@@ -118,6 +118,15 @@ RSpec.describe DockerSwarm::Connection do
       expect(connection.request(method: :get, path: "/info")).to eq("{}")
     end
 
+    # `to_stdout_from_any_process`: un Logger guarda el $stdout de cuando se creó, y `to_stdout` no lo ve.
+    it "con la configuración por defecto no escribe nada, tampoco el Data de un Secret" do
+      quiet = described_class.new(socket_path, DockerSwarm::Configuration.new.logger)
+
+      expect do
+        quiet.request(method: :post, path: "/secrets/create", body: { "Name" => "db", "Data" => "c2VjcmV0" })
+      end.not_to output.to_stdout_from_any_process
+    end
+
     context "when a request fails" do
       it "logs failure events" do
         allow(excon_double).to receive(:request).and_raise(Excon::Error::Socket.new(Exception.new("fail")))

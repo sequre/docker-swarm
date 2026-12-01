@@ -43,7 +43,7 @@ No es:
 ```ruby
 DockerSwarm.configure do |config|
   config.socket_path     = "unix:///var/run/docker.sock"  # o "http://host:2375"
-  config.logger          = Logger.new($stdout)
+  config.logger          = Rails.logger   # el del servicio, con exis_ray: es el que tapa. Sin logger, la gema no loguea
   config.log_level       = Logger::INFO
   config.read_timeout    = 60.0
   config.write_timeout   = 60.0

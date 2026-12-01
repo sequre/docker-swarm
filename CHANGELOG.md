@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
   - El payload de la request se loguea como **`request_body`** (antes `body`): para el logger `body` es el cuerpo del log (OTel).
   - Se eliminan `DockerSwarm::LogHelper` (`sanitize`, `redact_kv_string`, `format_kv`, `SENSITIVE_KEYS`): no tenía usos fuera de la gema (grep en los clones del fleet: 0).
   - Un error al loguear no corta la request (`Connection#log_event` lo rescata).
+  - **Sin logger por defecto** (antes `Logger.new($stdout)`): sin `config.logger`, la gema no loguea nada. Con el default viejo, el Hash completo (con el `Data` de los Secrets y el `Env`) salía por la salida estándar. Quien quiera ver los logs tiene que pasar su logger: en el fleet, `box_cluster_manager` ya pasa `Rails.logger`; `box_manager_service` y `agent` declaran la gema pero no la llaman.
 
 ## [0.12.0] — 2026-08-18
 

@@ -3,6 +3,12 @@
 require "spec_helper"
 
 RSpec.describe DockerSwarm::Configuration do
+  # Sin logger configurado la gema no escribe nada: lo que loguea va sin tapar (ADR-131), y un Logger a $stdout
+  # dejaba el Data de los Secrets y el Env en la salida estándar.
+  it "no trae logger por defecto" do
+    expect(described_class.new.logger).to be_nil
+  end
+
   it "has default values" do
     config = described_class.new
     expect(config.socket_path).to eq("unix:///var/run/docker.sock")

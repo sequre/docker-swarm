@@ -27,7 +27,7 @@ Proyección RBS-conceptual: `símbolo · tipo · nota` (raíz → profundidad �
 | símbolo | tipo | nota |
 |---|---|---|
 | `#socket_path` | attr (r/w) | default `"unix:///var/run/docker.sock"` |
-| `#logger` | attr (r/w) | default `Logger.new($stdout)` |
+| `#logger` | attr (r/w) | default `nil`: sin logger, la gema no loguea. Desde 1.0.0 (antes `Logger.new($stdout)`) |
 | `#log_level` | attr (r/w) | default `Logger::INFO` |
 | `#read_timeout` / `#read_timeout=` | attr (r) + setter | default `60.0`; setter castea `to_f` |
 | `#write_timeout` / `#write_timeout=` | attr (r) + setter | default `60.0`; setter castea `to_f` |
