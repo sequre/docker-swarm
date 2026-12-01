@@ -36,7 +36,6 @@ end
 
 # Primero cargamos la configuración porque la clase DockerSwarm la usa arriba
 require_relative "docker_swarm/configuration"
-require_relative "docker_swarm/log_helper"
 require_relative "docker_swarm/version"
 require_relative "docker_swarm/errors"
 require_relative "docker_swarm/middleware/request_encoder"

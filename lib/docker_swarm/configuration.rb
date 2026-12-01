@@ -9,7 +9,9 @@ module DockerSwarm
 
     def initialize
       @socket_path = "unix:///var/run/docker.sock"
-      @logger = Logger.new($stdout)
+      # Sin logger por defecto: lo que loguea la gema va sin tapar (ADR-131), así que sólo escribe si el servicio le
+      # da su logger, que es el que tapa (exis_ray).
+      @logger = nil
       @log_level = Logger::INFO
       @read_timeout = 60.0
       @write_timeout = 60.0

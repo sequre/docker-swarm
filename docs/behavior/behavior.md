@@ -168,7 +168,7 @@ flowchart TD
 flowchart TD
     Resp[Response status, body] --> Range{status range}
     Range -- 200-299 --> Pass[pass to next middleware]
-    Range -- 4xx/5xx --> Log[log business_error<br/>KV format]
+    Range -- 4xx/5xx --> Log[sin log propio<br/>lo loguea request_failure]
     Log --> Map{status}
     Map -- 400 --> BadRequest
     Map -- 401 --> Unauthorized
@@ -187,7 +187,7 @@ flowchart TD
 ```
 
 **Notas load-bearing:**
-- Antes de raise, `ErrorHandler` emite un evento `business_error` en formato KV con `status`, `message`, `method`, `path`. Permite diagnosticar sin abrir backtrace.
+- `ErrorHandler` no loguea: levanta la excepción tipada, y `Connection#request` la registra en `request_failure` (con `error` y `message`). Hasta 0.12.0 tenía un log `business_error` que nunca se emitía (leía `env[:logger]`, que nadie carga); se eliminó en 1.0.0.
 - Errores de red (no HTTP) se mapean a `DockerSwarm::Error::Communication` en `Connection#request`.
 - El mensaje de la excepción viene del body parseado: prefiere `body["message"]`, luego `body["error"]`, luego el body completo.
 
@@ -249,7 +249,7 @@ sequenceDiagram
 
 ### 3.9 Auth de registry privado (`X-Registry-Auth` / `registryAuthFrom`)
 
-El caller pasa una credencial **opaca base64url** (`registry_auth`) y/o la fuente a reusar (`registry_auth_from`). `RegistryAuth.resolve` valida **antes** de la request (exclusión mutua + enum del `from`) y traduce a canales de transporte, sin tocar el payload ni el estado del modelo. La credencial se sanitiza en logs vía `LogHelper`. Aplica a `Service.create`/`#update` e `Image.pull`.
+El caller pasa una credencial **opaca base64url** (`registry_auth`) y/o la fuente a reusar (`registry_auth_from`). `RegistryAuth.resolve` valida **antes** de la request (exclusión mutua + enum del `from`) y traduce a canales de transporte, sin tocar el payload ni el estado del modelo. La credencial va completa al logger del servicio, que la tapa (exis_ray: la clave contiene `auth`). Aplica a `Service.create`/`#update` e `Image.pull`.
 
 ```mermaid
 flowchart TD
@@ -267,7 +267,7 @@ flowchart TD
 
 **Notas load-bearing:**
 - La validación es **fail-fast local**: un caller que pasa ambos, o un `from` fuera de `spec`/`previous-spec`, corta con `ArgumentError` antes de tocar el Engine (no se deriva la ambigüedad a Docker).
-- La credencial viaja **solo** por header/query — nunca en el payload ni en el estado del modelo. `LogHelper::SENSITIVE_KEYS` la enmascara en el wire-debug.
+- La credencial viaja **solo** por header/query — nunca en el payload ni en el estado del modelo. En el log, la tapa el logger del servicio (exis_ray, ADR-131); con un logger que no tape, sale completa.
 
 ### 3.10 `Image.pull` síncrono (stream NDJSON → error tipado → resultado)
 
@@ -392,7 +392,7 @@ sequenceDiagram
 - **No usa `Concerns::Updatable`.** Ese concern manda `?version=<Version.Index>` para la concurrencia optimista de *services*; el update de un container no tiene ese parámetro y el Engine lo **ignora en silencio**. Ver la calificación del sujeto en `docs/consumed/docker-engine-api.md` §c.
 - **Devuelve el cuerpo, no un booleano.** El Engine avisa por `Warnings` cuando un límite no se pudo aplicar; colapsarlo a `true` se comería la señal. Es una asimetría deliberada con `#start`/`#stop` (§3.7), que sí devuelven `true`.
 - **`reload`, y no `assign_attributes`** como hace `Updatable`: el payload es **plano** (`Memory`) y el objeto lo tiene **anidado** (`HostConfig.Memory`), así que asignarlo crearía un atributo fantasma en vez de actualizar el real.
-- **El `except` va sobre el merge**, no sólo sobre los kwargs: una credencial pasada en el hash **posicional** llegaría al payload y de ahí al log (`body=…`).
+- **El `except` va sobre el merge**, no sólo sobre los kwargs: una credencial pasada en el hash **posicional** llegaría al payload y de ahí al log (`request_body`).
 - **`#stats` comparte la forma del problema**, con otra cara: su default (`stream=true`) no falla, **cuelga** — la conexión queda abierta emitiendo un objeto por segundo. Por eso el método fuerza `stream: false` **mergeando** (no reemplazando como `Loggable#logs` en §3.8): un caller que pasa su propio hash cambia qué mide, no se queda esperando para siempre.
 
 ## 4. Cobertura y fronteras
