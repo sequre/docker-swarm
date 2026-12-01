@@ -168,7 +168,7 @@ flowchart TD
 flowchart TD
     Resp[Response status, body] --> Range{status range}
     Range -- 200-299 --> Pass[pass to next middleware]
-    Range -- 4xx/5xx --> Log[log business_error<br/>Hash al logger]
+    Range -- 4xx/5xx --> Log[sin log propio<br/>lo loguea request_failure]
     Log --> Map{status}
     Map -- 400 --> BadRequest
     Map -- 401 --> Unauthorized
@@ -187,7 +187,7 @@ flowchart TD
 ```
 
 **Notas load-bearing:**
-- Antes de raise, `ErrorHandler` le pasa al logger un `Hash` `business_error` con `status`, `message`, `method`, `path`. Permite diagnosticar sin abrir backtrace.
+- `ErrorHandler` no loguea: levanta la excepción tipada, y `Connection#request` la registra en `request_failure` (con `error` y `message`). Hasta 0.12.0 tenía un log `business_error` que nunca se emitía (leía `env[:logger]`, que nadie carga); se eliminó en 1.0.0.
 - Errores de red (no HTTP) se mapean a `DockerSwarm::Error::Communication` en `Connection#request`.
 - El mensaje de la excepción viene del body parseado: prefiere `body["message"]`, luego `body["error"]`, luego el body completo.
 

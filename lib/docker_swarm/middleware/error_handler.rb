@@ -12,7 +12,6 @@ module DockerSwarm
         return @stack.response_call(env) if (200..299).include?(status)
 
         error_msg = error_message(body)
-        log_business_error(env, status, error_msg)
 
         case status
         when 400 then raise ::DockerSwarm::BadRequest, error_msg
@@ -34,25 +33,6 @@ module DockerSwarm
       end
 
       private
-
-      def log_business_error(env, status, message)
-        logger = env[:logger]
-        return unless logger
-
-        begin
-          logger.error({
-            component: "docker_swarm.middleware.error_handler",
-            event: "business_error",
-            source: "http",
-            status: status,
-            message: message,
-            method: env[:method],
-            path: env[:path]
-          })
-        rescue
-          # Resilience: logging should not crash the app
-        end
-      end
 
       def error_message(body)
         if body.is_a?(Hash)
