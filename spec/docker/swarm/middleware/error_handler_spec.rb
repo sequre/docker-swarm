@@ -8,6 +8,20 @@ RSpec.describe DockerSwarm::Middleware::ErrorHandler do
   let(:env) { { response: { status: status, body: body } } }
   let(:body) { { "message" => "something went wrong" }.to_json }
 
+  describe "log de business_error" do
+    let(:status) { 404 }
+    let(:logger) { instance_double(Logger) }
+    let(:env) { { response: { status: status, body: body }, logger: logger, method: :get, path: "/nodes/x" } }
+
+    it "le pasa un Hash al logger" do
+      expect(logger).to receive(:error).with(
+        hash_including(component: "docker_swarm.middleware.error_handler", event: "business_error",
+                       status: 404, message: body, method: :get, path: "/nodes/x")
+      )
+      expect { middleware.response_call(env) }.to raise_error(DockerSwarm::Errors::NotFound)
+    end
+  end
+
   describe "#response_call" do
     context "when status is 200" do
       let(:status) { 200 }

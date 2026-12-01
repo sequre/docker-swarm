@@ -87,6 +87,37 @@ RSpec.describe DockerSwarm::Connection do
       connection.request(method: :get, path: "/info")
     end
 
+    it "loguea el payload como request_body, como Hash y no como el body del log" do
+      expect(logger).to receive(:info) do |payload|
+        expect(payload).to include(request_body: { "Name" => "db", "Data" => "c2VjcmV0" })
+        expect(payload).not_to have_key(:body)
+      end
+      connection.request(method: :post, path: "/secrets/create", body: { "Name" => "db", "Data" => "c2VjcmV0" })
+    end
+
+    it "no arma el log de debug si el nivel no lo pide" do
+      expect(logger).not_to receive(:debug)
+      connection.request(method: :get, path: "/info")
+    end
+
+    # Lo que recibe el logger se verifica afuera del stub: adentro, un error lo atraparía el rescue de log_event.
+    it "arma el log de debug en bloque cuando el nivel lo pide" do
+      allow(logger).to receive(:level).and_return(Logger::DEBUG)
+      received = nil
+      allow(logger).to receive(:debug) { |*args, &block| received = { args: args, block: block } }
+
+      connection.request(method: :get, path: "/info")
+
+      expect(received[:args]).to be_empty
+      expect(received[:block].call).to include(event: "request_started", path: "/info")
+    end
+
+    it "no corta la request si el logger falla" do
+      allow(logger).to receive(:info).and_raise(IOError, "disco lleno")
+
+      expect(connection.request(method: :get, path: "/info")).to eq("{}")
+    end
+
     context "when a request fails" do
       it "logs failure events" do
         allow(excon_double).to receive(:request).and_raise(Excon::Error::Socket.new(Exception.new("fail")))
