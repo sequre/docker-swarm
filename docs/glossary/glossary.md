@@ -95,7 +95,7 @@ Capa Excon en el stack del cliente HTTP. Tres middlewares custom: serialización
 
 ## Connection
 
-Wrapper sobre el cliente Excon. Memoiza la conexión, aplica timeouts/retries de configuración, clasifica errores idempotentes vs no-idempotentes (post-fix correctness), y emite logs KV.
+Wrapper sobre el cliente Excon. Memoiza la conexión, aplica timeouts/retries de configuración, clasifica errores idempotentes vs no-idempotentes (post-fix correctness), y le pasa los eventos de log como `Hash` al logger configurado (sin tapar: lo tapa el logger del servicio).
 **Binding:** [`DockerSwarm::Connection`](../../lib/docker_swarm/connection.rb)
 
 ## Dynamic Accessor

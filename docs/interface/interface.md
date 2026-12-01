@@ -86,7 +86,7 @@ Inventario completo de opciones: [`docs/config/configuracion.md`](../config/conf
 | `DockerSwarm::Network` | clase < Base | Creatable, Updatable, Deletable |
 | `DockerSwarm::Volume` | clase < Base | Creatable, Deletable; `.root_key = "Volumes"` (respuesta wrapped) |
 | `DockerSwarm::Config` | clase < Base | Creatable, Deletable (sin `update`: recrear) |
-| `DockerSwarm::Secret` | clase < Base | Creatable, Deletable (sin `update`); `Data` filtrado en logs |
+| `DockerSwarm::Secret` | clase < Base | Creatable, Deletable (sin `update`); la gema **no** tapa `Data`: el servicio tiene que declarar `filtered_keys = %w[data]` en exis_ray |
 | `DockerSwarm::Swarm` | clase < Base | `.resource_name = "swarm"`; `.show` (singleton, info del cluster) |
 | `DockerSwarm::System` | clase < Base | `.resource_name = "system"`; `.info`, `.version`, `.up`, `.df` (singleton) |
 

@@ -168,7 +168,7 @@ flowchart TD
 flowchart TD
     Resp[Response status, body] --> Range{status range}
     Range -- 200-299 --> Pass[pass to next middleware]
-    Range -- 4xx/5xx --> Log[log business_error<br/>KV format]
+    Range -- 4xx/5xx --> Log[log business_error<br/>Hash al logger]
     Log --> Map{status}
     Map -- 400 --> BadRequest
     Map -- 401 --> Unauthorized
@@ -187,7 +187,7 @@ flowchart TD
 ```
 
 **Notas load-bearing:**
-- Antes de raise, `ErrorHandler` emite un evento `business_error` en formato KV con `status`, `message`, `method`, `path`. Permite diagnosticar sin abrir backtrace.
+- Antes de raise, `ErrorHandler` le pasa al logger un `Hash` `business_error` con `status`, `message`, `method`, `path`. Permite diagnosticar sin abrir backtrace.
 - Errores de red (no HTTP) se mapean a `DockerSwarm::Error::Communication` en `Connection#request`.
 - El mensaje de la excepción viene del body parseado: prefiere `body["message"]`, luego `body["error"]`, luego el body completo.
 
@@ -392,7 +392,7 @@ sequenceDiagram
 - **No usa `Concerns::Updatable`.** Ese concern manda `?version=<Version.Index>` para la concurrencia optimista de *services*; el update de un container no tiene ese parámetro y el Engine lo **ignora en silencio**. Ver la calificación del sujeto en `docs/consumed/docker-engine-api.md` §c.
 - **Devuelve el cuerpo, no un booleano.** El Engine avisa por `Warnings` cuando un límite no se pudo aplicar; colapsarlo a `true` se comería la señal. Es una asimetría deliberada con `#start`/`#stop` (§3.7), que sí devuelven `true`.
 - **`reload`, y no `assign_attributes`** como hace `Updatable`: el payload es **plano** (`Memory`) y el objeto lo tiene **anidado** (`HostConfig.Memory`), así que asignarlo crearía un atributo fantasma en vez de actualizar el real.
-- **El `except` va sobre el merge**, no sólo sobre los kwargs: una credencial pasada en el hash **posicional** llegaría al payload y de ahí al log (`body=…`).
+- **El `except` va sobre el merge**, no sólo sobre los kwargs: una credencial pasada en el hash **posicional** llegaría al payload y de ahí al log (`request_body`).
 - **`#stats` comparte la forma del problema**, con otra cara: su default (`stream=true`) no falla, **cuelga** — la conexión queda abierta emitiendo un objeto por segundo. Por eso el método fuerza `stream: false` **mergeando** (no reemplazando como `Loggable#logs` en §3.8): un caller que pasa su propio hash cambia qué mide, no se queda esperando para siempre.
 
 ## 4. Cobertura y fronteras

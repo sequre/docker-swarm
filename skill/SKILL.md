@@ -5,7 +5,7 @@ description: >-
   Engine (Service, Node, Task, Container, Network, Volume, Config, Secret,
   Swarm, System, Image) como modelos ActiveModel con CRUD, control de
   concurrencia optimista (Version.Index), retries seguros por método HTTP,
-  logging KV con masking de secrets y jerarquía de errores tipada. ACTIVAR
+  logging como Hash (lo tapa el logger del servicio: exis_ray) y jerarquía de errores tipada. ACTIVAR
   cuando el caller necesita orquestar Docker desde Ruby — listar/crear/
   actualizar/eliminar recursos del cluster, leer logs de services/tasks/
   containers, hacer health-check del daemon (System.up/info/df), filtrar por
@@ -172,7 +172,7 @@ DockerSwarm.configure do |config|
 end
 ```
 
-Logs salen en formato KV (`component=docker_swarm.connection event=request_success ...`) compatible con parsers estructurados.
+Los eventos salen como `Hash` (`{component: "docker_swarm.connection", event: "request_success", ...}`), con los valores completos. **La gema no tapa nada**: configurá como logger el del servicio con exis_ray (≥ sequre/exis_ray#24) y `filtered_keys = %w[data]`; con un `Logger` común, `X-Registry-Auth`, `Env` y el `Data` de los Secrets salen en claro.
 
 ## Índice de artefactos
 
