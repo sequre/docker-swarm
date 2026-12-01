@@ -249,7 +249,7 @@ sequenceDiagram
 
 ### 3.9 Auth de registry privado (`X-Registry-Auth` / `registryAuthFrom`)
 
-El caller pasa una credencial **opaca base64url** (`registry_auth`) y/o la fuente a reusar (`registry_auth_from`). `RegistryAuth.resolve` valida **antes** de la request (exclusión mutua + enum del `from`) y traduce a canales de transporte, sin tocar el payload ni el estado del modelo. La credencial se sanitiza en logs vía `LogHelper`. Aplica a `Service.create`/`#update` e `Image.pull`.
+El caller pasa una credencial **opaca base64url** (`registry_auth`) y/o la fuente a reusar (`registry_auth_from`). `RegistryAuth.resolve` valida **antes** de la request (exclusión mutua + enum del `from`) y traduce a canales de transporte, sin tocar el payload ni el estado del modelo. La credencial va completa al logger del servicio, que la tapa (exis_ray: la clave contiene `auth`). Aplica a `Service.create`/`#update` e `Image.pull`.
 
 ```mermaid
 flowchart TD
@@ -267,7 +267,7 @@ flowchart TD
 
 **Notas load-bearing:**
 - La validación es **fail-fast local**: un caller que pasa ambos, o un `from` fuera de `spec`/`previous-spec`, corta con `ArgumentError` antes de tocar el Engine (no se deriva la ambigüedad a Docker).
-- La credencial viaja **solo** por header/query — nunca en el payload ni en el estado del modelo. `LogHelper::SENSITIVE_KEYS` la enmascara en el wire-debug.
+- La credencial viaja **solo** por header/query — nunca en el payload ni en el estado del modelo. En el log, la tapa el logger del servicio (exis_ray, ADR-131); con un logger que no tape, sale completa.
 
 ### 3.10 `Image.pull` síncrono (stream NDJSON → error tipado → resultado)
 

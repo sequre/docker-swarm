@@ -66,24 +66,28 @@ module DockerSwarm
 
     private
 
+    # Le pasa al logger un Hash con los valores completos. Tapar lo sensible y limitar el tamaño es del logger
+    # del servicio (exis_ray, ADR-131), no de esta gema. Un error al loguear no corta la request.
     def log_event(event, level: :info, data: {})
       return unless logger
       # Respetar el nivel de log antes de procesar nada
       return if level == :debug && logger.level > Logger::DEBUG
 
-      log_block = proc do
-        LogHelper.format_kv({
-          component: "docker_swarm.connection",
-          event: event,
-          source: "http"
-        }.merge(data))
-      end
-
       if level == :debug
-        logger.debug(&log_block)
+        logger.debug { log_payload(event, data) }
       else
-        logger.send(level, log_block.call)
+        logger.send(level, log_payload(event, data))
       end
+    rescue StandardError
+      nil
+    end
+
+    # El pedido va con sus claves, salvo `body`: para el logger del servicio `body` es el cuerpo del log (OTel),
+    # así que el payload de la request va como `request_body`.
+    def log_payload(event, data)
+      payload = { component: "docker_swarm.connection", event: event, source: "http" }.merge(data)
+      payload[:request_body] = payload.delete(:body) if payload.key?(:body)
+      payload
     end
 
     def calculate_duration(start_time)
@@ -107,13 +111,9 @@ module DockerSwarm
       # de Excon redacta solo Authorization/Proxy-Authorization, NUNCA headers de
       # autenticación custom (p. ej. X-Registry-Auth) → filtraría esa credencial.
       #
-      # Nuestro #log_event loguea request/response pasando por
-      # {LogHelper.sanitize}, que cubre DOS formas: la clave de hash sensible
-      # (headers anidados) y el `"CLAVE=VALOR"` dentro de un String (el `Env` de
-      # un ContainerSpec, que es un array de strings). Lo que NO cubre —y hay que
-      # tenerlo presente antes de sumar un logueo nuevo— es un secreto embebido
-      # en texto libre sin la forma `CLAVE=VALOR`: ahí el nombre de la clave no
-      # aparece y no hay por dónde reconocerlo.
+      # Nuestro #log_event le pasa el Hash completo al logger del servicio, que
+      # es el que tapa lo sensible (exis_ray, ADR-131): headers anidados, el
+      # `Data` de un Secret (con `filtered_keys`) y el `"CLAVE=VALOR"` del `Env`.
       #
       # Para wire-debug explícito y consciente del riesgo queda EXCON_DEBUG
       # (mecanismo nativo de Excon, off por defecto).

@@ -51,7 +51,7 @@ Configuración inmutable distribuida en el cluster (archivos de configuración, 
 
 ## Secret
 
-Dato sensible distribuido en el cluster (passwords, tokens, certs). Misma semántica que Config pero el `Data` se filtra automáticamente en logs vía `LogHelper`. Sólo Swarm.
+Dato sensible distribuido en el cluster (passwords, tokens, certs). Misma semántica que Config; el `Data` lo tapa en los logs el logger del servicio, con `filtered_keys = %w[data]` (exis_ray, ADR-131). Sólo Swarm.
 **Binding:** [`DockerSwarm::Secret`](../../lib/docker_swarm/models/secret.rb)
 
 ## Swarm
@@ -113,10 +113,10 @@ Estrategia de actualización parcial del campo `Spec` de un modelo. En vez de re
 Mecanismo de control de concurrencia optimista de Docker para updates atómicos. Cada Service/Node tiene `Version.Index` que incrementa en cada cambio. Update requiere enviar el index actual como query param; si no coincide, Docker rechaza (500). La gema lo extrae automáticamente en `Updatable#update`.
 **Binding:** [`DockerSwarm::Concerns::Updatable#update`](../../lib/docker_swarm/concerns/updatable.rb)
 
-## LogHelper
+## Log de la gema
 
-Módulo de formateo de logs en KV (`key=value`) con masking automático de claves sensibles. La regex (`password|pass|passwd|secret|token|api_key|auth|\bdata\b`) reemplaza valores por `[FILTERED]`. `\bdata\b` evita falsos positivos en `metadata`/`database`.
-**Binding:** [`DockerSwarm::LogHelper`](../../lib/docker_swarm/log_helper.rb)
+La gema le pasa al logger un `Hash` con los valores completos (`component`, `event`, `source`, el pedido con `request_body`). No tapa nada: lo sensible lo tapa el logger del servicio (exis_ray, ADR-131), y el `Data` de los Secrets necesita `filtered_keys = %w[data]` en el servicio. Hasta 0.12.0 lo hacía el módulo `LogHelper`, eliminado.
+**Binding:** [`DockerSwarm::Connection#log_event`](../../lib/docker_swarm/connection.rb)
 
 ## payload_for_docker
 

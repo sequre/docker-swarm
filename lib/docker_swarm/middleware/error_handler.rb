@@ -40,7 +40,7 @@ module DockerSwarm
         return unless logger
 
         begin
-          kv_string = LogHelper.format_kv({
+          logger.error({
             component: "docker_swarm.middleware.error_handler",
             event: "business_error",
             source: "http",
@@ -49,8 +49,6 @@ module DockerSwarm
             method: env[:method],
             path: env[:path]
           })
-
-          logger.error(kv_string)
         rescue
           # Resilience: logging should not crash the app
         end

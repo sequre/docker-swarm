@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ⚠️ Cambios de comportamiento — requiere un logger que tape (major)
+- **La gema deja de tapar y de formatear: le pasa al logger un `Hash` con los valores completos** (#50, ADR-131 de `sequre/hefesto`). `Connection` (`request_started`, `request_success`, `request_failure`) y `Middleware::ErrorHandler` (`business_error`) llaman a `logger.<nivel>(Hash)`. Tapar lo sensible y limitar el tamaño es del logger del servicio.
+  - **Requiere `exis_ray` con filtro por servicio (≥ la versión de sequre/exis_ray#24) y `config.filtered_keys = %w[data]`.** Sin un logger que tape, **los valores salen completos**: el `Data` de los Secrets, el header `X-Registry-Auth` y el `Env` de los ContainerSpec, incluidas claves PEM.
+  - Con ese exis_ray, lo que tapaba esta gema se sigue tapando (medido): `X-Registry-Auth` (contiene `auth`), `Data` (con `filtered_keys`), y cada elemento de `Env` con nombre sensible, entero aunque el valor tenga espacios o varias líneas.
+  - El payload de la request se loguea como **`request_body`** (antes `body`): para el logger `body` es el cuerpo del log (OTel).
+  - Se eliminan `DockerSwarm::LogHelper` (`sanitize`, `redact_kv_string`, `format_kv`, `SENSITIVE_KEYS`): no tenía usos fuera de la gema (grep en los clones del fleet: 0).
+  - Un error al loguear no corta la request (`Connection#log_event` lo rescata).
+
 ## [0.12.0] — 2026-08-18
 
 ### Nuevas funcionalidades

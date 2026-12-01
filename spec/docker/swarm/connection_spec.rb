@@ -18,8 +18,9 @@ RSpec.describe DockerSwarm::Connection do
   end
 
   describe "#request" do
-    it "logs success events in KV format" do
-      expect(logger).to receive(:info).with(/component=docker_swarm.connection event=request_success source=http/)
+    it "loguea el éxito como un Hash" do
+      expect(logger).to receive(:info)
+        .with(hash_including(component: "docker_swarm.connection", event: "request_success", source: "http"))
       connection.request(method: :get, path: "/info")
     end
 
@@ -38,8 +39,9 @@ RSpec.describe DockerSwarm::Connection do
       connection.request(method: :patch, path: "/whatever")
     end
 
-    it "masks secrets in logs" do
-      expect(logger).to receive(:info).with(/password=\[FILTERED\]/)
+    # Tapar es del logger del servicio (exis_ray, ADR-131): la gema le pasa el valor completo.
+    it "le pasa los valores completos al logger, sin tapar" do
+      expect(logger).to receive(:info).with(hash_including(password: "secret123"))
       connection.request(method: :post, path: "/auth", password: "secret123")
     end
 
@@ -52,21 +54,16 @@ RSpec.describe DockerSwarm::Connection do
                          headers: { "X-Registry-Auth" => "opaque-cred" })
     end
 
-    # ...pero NUNCA aparecer en los logs (success ni failure).
-    it "redacta X-Registry-Auth en el log de éxito" do
-      expect(logger).to receive(:info) do |msg|
-        expect(msg).to include("[FILTERED]")
-        expect(msg).not_to include("opaque-cred")
-      end
+    # ...y le llega completo al logger del servicio, que es el que lo tapa (exis_ray: la clave contiene "auth").
+    it "le pasa X-Registry-Auth al logger en el log de éxito" do
+      expect(logger).to receive(:info).with(hash_including(headers: { "X-Registry-Auth" => "opaque-cred" }))
       connection.request(method: :post, path: "/services/create",
                          headers: { "X-Registry-Auth" => "opaque-cred" })
     end
 
-    it "redacta X-Registry-Auth en el log de fallo" do
+    it "le pasa X-Registry-Auth al logger en el log de fallo" do
       allow(excon_double).to receive(:request).and_raise(Excon::Error::Socket.new(Exception.new("fail")))
-      expect(logger).to receive(:error) do |msg|
-        expect(msg).not_to include("opaque-cred")
-      end
+      expect(logger).to receive(:error).with(hash_including(headers: { "X-Registry-Auth" => "opaque-cred" }))
       expect do
         connection.request(method: :post, path: "/services/create",
                            headers: { "X-Registry-Auth" => "opaque-cred" })
@@ -74,7 +71,7 @@ RSpec.describe DockerSwarm::Connection do
     end
 
     it "includes duration_s in logs" do
-      expect(logger).to receive(:info).with(/duration_s=\d+/)
+      expect(logger).to receive(:info).with(hash_including(duration_s: kind_of(Numeric)))
       connection.request(method: :get, path: "/info")
     end
 
@@ -94,7 +91,7 @@ RSpec.describe DockerSwarm::Connection do
       it "logs failure events" do
         allow(excon_double).to receive(:request).and_raise(Excon::Error::Socket.new(Exception.new("fail")))
 
-        expect(logger).to receive(:error).with(/event=request_failure/)
+        expect(logger).to receive(:error).with(hash_including(event: "request_failure"))
         expect { connection.request(method: :get, path: "/fail") }.to raise_error(DockerSwarm::Error::Communication)
       end
 
@@ -107,7 +104,7 @@ RSpec.describe DockerSwarm::Connection do
         allow(excon_error).to receive(:cause).and_return(ds_error)
         allow(excon_double).to receive(:request).and_raise(excon_error)
 
-        expect(logger).to receive(:error).with(/error=DockerSwarm::Error::Conflict/)
+        expect(logger).to receive(:error).with(hash_including(error: "DockerSwarm::Error::Conflict"))
         expect { connection.request(method: :get, path: "/fail") }.to raise_error(DockerSwarm::Error::Conflict)
       end
     end
