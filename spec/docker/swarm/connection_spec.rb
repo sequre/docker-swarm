@@ -144,7 +144,10 @@ RSpec.describe DockerSwarm::Connection do
         allow(excon_error).to receive(:cause).and_return(ds_error)
         allow(excon_double).to receive(:request).and_raise(excon_error)
 
-        expect(logger).to receive(:error).with(hash_including(error: "DockerSwarm::Error::Conflict"))
+        expect(logger).to receive(:error) do |payload|
+          expect(payload).to include("exception.type": "DockerSwarm::Error::Conflict", "exception.message": "already exists")
+          expect(payload).not_to include(:error, :message)
+        end
         expect { connection.request(method: :get, path: "/fail") }.to raise_error(DockerSwarm::Error::Conflict)
       end
     end
