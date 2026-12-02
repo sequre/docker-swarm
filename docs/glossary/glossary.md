@@ -115,7 +115,7 @@ Mecanismo de control de concurrencia optimista de Docker para updates atómicos.
 
 ## Log de la gema
 
-La gema le pasa al logger un `Hash` con los valores completos (`component`, `event`, `source`, el pedido con `request_body`). No tapa nada: lo sensible lo tapa el logger del servicio (exis_ray, ADR-131), y el `Data` de los Secrets necesita `filtered_keys = %w[data]` en el servicio. Hasta 0.12.0 lo hacía el módulo `LogHelper`, eliminado.
+La gema le pasa al logger un `Hash` con los valores completos (`component`, `event`, `source`, el pedido con `request_body`). No tapa nada: lo sensible lo tapa el logger del servicio (exis_ray, ADR-131), y el `Data` de los Secrets necesita `filtered_keys = %w[data]` en el servicio. Hasta 0.12.0 lo hacía el módulo `LogHelper`, eliminado. Cumple el contrato del evento de log del fleet (`sequre/hefesto` `conventions/logging.md`, ADR-132): el `Hash` se arma dentro del bloque (con el nivel apagado no se construye), sin las claves `nil`, y una falla del logger no corta la request.
 **Binding:** [`DockerSwarm::Connection#log_event`](../../lib/docker_swarm/connection.rb)
 
 ## payload_for_docker

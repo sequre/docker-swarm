@@ -67,17 +67,12 @@ module DockerSwarm
     private
 
     # Le pasa al logger un Hash con los valores completos. Tapar lo sensible y limitar el tamaño es del logger
-    # del servicio (exis_ray, ADR-131), no de esta gema. Un error al loguear no corta la request.
+    # del servicio (exis_ray, ADR-131), no de esta gema. Va en bloque: con el nivel apagado el Hash no se arma.
+    # Un error al loguear no corta la request (contrato del evento, sequre/hefesto conventions/logging.md).
     def log_event(event, level: :info, data: {})
       return unless logger
-      # Respetar el nivel de log antes de procesar nada
-      return if level == :debug && logger.level > Logger::DEBUG
 
-      if level == :debug
-        logger.debug { log_payload(event, data) }
-      else
-        logger.send(level, log_payload(event, data))
-      end
+      logger.public_send(level) { log_payload(event, data) }
     rescue StandardError
       nil
     end
@@ -87,7 +82,7 @@ module DockerSwarm
     def log_payload(event, data)
       payload = { component: "docker_swarm.connection", event: event, source: "http" }.merge(data)
       payload[:request_body] = payload.delete(:body) if payload.key?(:body)
-      payload
+      payload.compact
     end
 
     def calculate_duration(start_time)
