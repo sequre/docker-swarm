@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
   - Se eliminan `DockerSwarm::LogHelper` (`sanitize`, `redact_kv_string`, `format_kv`, `SENSITIVE_KEYS`): no tenía usos fuera de la gema (grep en los clones del fleet: 0).
   - Un error al loguear no corta la request (`Connection#log_event` lo rescata).
   - **Se elimina el log `business_error` de `Middleware::ErrorHandler`: nunca se emitía.** Leía `env[:logger]`, que nadie carga (a propósito no se le pasa el logger a Excon). Medido en 0.12.0 con un 404: sale `request_failure`, `business_error` no. El error sigue en el log por `request_failure` (clase y mensaje). No cambia lo que se ve.
+  - **`request_failure` usa los nombres de OpenTelemetry:** `error` → **`exception.type`** y `message` → **`exception.message`**, como `exis_ray` y `bug_bunny` 6.0. Un panel que lea `error`/`message` de este evento tiene que pasar a los nombres nuevos.
   - **Sin logger por defecto** (antes `Logger.new($stdout)`): sin `config.logger`, la gema no loguea nada. Con el default viejo, el Hash completo (con el `Data` de los Secrets y el `Env`) salía por la salida estándar. Quien quiera ver los logs tiene que pasar su logger: en el fleet, `box_cluster_manager` ya pasa `Rails.logger`; `box_manager_service` y `agent` declaran la gema pero no la llaman.
 
 ## [0.12.0] — 2026-08-18

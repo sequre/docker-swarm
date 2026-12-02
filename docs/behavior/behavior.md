@@ -187,7 +187,7 @@ flowchart TD
 ```
 
 **Notas load-bearing:**
-- `ErrorHandler` no loguea: levanta la excepción tipada, y `Connection#request` la registra en `request_failure` (con `error` y `message`). Hasta 0.12.0 tenía un log `business_error` que nunca se emitía (leía `env[:logger]`, que nadie carga); se eliminó en 1.0.0.
+- `ErrorHandler` no loguea: levanta la excepción tipada, y `Connection#request` la registra en `request_failure` (con `exception.type` y `exception.message`, los nombres de OpenTelemetry; hasta 0.12.0, `error` y `message`). Hasta 0.12.0 tenía un log `business_error` que nunca se emitía (leía `env[:logger]`, que nadie carga); se eliminó en 1.0.0.
 - Errores de red (no HTTP) se mapean a `DockerSwarm::Error::Communication` en `Connection#request`.
 - El mensaje de la excepción viene del body parseado: prefiere `body["message"]`, luego `body["error"]`, luego el body completo.
 

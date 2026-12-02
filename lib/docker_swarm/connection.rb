@@ -49,8 +49,8 @@ module DockerSwarm
       log_event("request_failure",
                 level: :error,
                 data: options.merge(
-                  error: actual_error.class.name,
-                  message: actual_error.message,
+                  "exception.type": actual_error.class.name,
+                  "exception.message": actual_error.message,
                   duration_s: calculate_duration(start_time)
                 ))
 
