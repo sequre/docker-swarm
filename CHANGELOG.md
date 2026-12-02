@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [1.0.0] — 2026-12-02
 
 ### ⚠️ Cambios de comportamiento — requiere un logger que tape (major)
 - **La gema deja de tapar y de formatear: le pasa al logger un `Hash` con los valores completos** (#50, ADR-131 de `sequre/hefesto`). `Connection` (`request_started`, `request_success`, `request_failure`) llama a `logger.<nivel>(Hash)`. Tapar lo sensible y limitar el tamaño es del logger del servicio.

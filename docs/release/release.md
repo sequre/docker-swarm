@@ -1,6 +1,6 @@
 # Release — docker-swarm
 
-> meta: artefacto · RFC-014 · generado arch-structure + enriquecido arch-enrich · anclado a `v0.10.0` · cobertura: §a estructura completa (versión · changelog · build-trigger · patrón); §b enrich completa (deploy · rollback · ambientes · dueño) · refresh v0.12.0 (#40 — el campo `versión actual` venía **stale en `0.10.0`** con la gema ya en `0.11.0`: el release anterior no lo movió. Corregido acá, y de paso queda dicho que a este campo lo invalida **todo** release por construcción, no sólo los que tocan esta capa)
+> meta: artefacto · RFC-014 · generado arch-structure + enriquecido arch-enrich · anclado a `v0.10.0` · cobertura: §a estructura completa (versión · changelog · build-trigger · patrón); §b enrich completa (deploy · rollback · ambientes · dueño) · refresh v0.12.0 (#40 — el campo `versión actual` venía **stale en `0.10.0`** con la gema ya en `0.11.0`: el release anterior no lo movió. Corregido acá, y de paso queda dicho que a este campo lo invalida **todo** release por construcción, no sólo los que tocan esta capa) · refresh v1.0.0 (2026-12-02: versión actual)
 
 ## 1. Resumen
 
@@ -12,7 +12,7 @@ Gema Ruby publicada en RubyGems. Release por **tag `v*`**: el push del tag dispa
 
 | campo | valor | fuente |
 |---|---|---|
-| versión actual | `0.12.0` | `lib/docker_swarm/version.rb` (`DockerSwarm::VERSION`) |
+| versión actual | `1.0.0` | `lib/docker_swarm/version.rb` (`DockerSwarm::VERSION`) |
 | esquema de versión | SemVer (`MAJOR.MINOR.PATCH`) | `CHANGELOG.md` (breaking/mejoras/correcciones por bump) |
 | artefacto liberado | gema `docker-swarm` a RubyGems | `docker-swarm.gemspec` (`spec.name`), `.github/workflows/release.yml` |
 | changelog | `CHANGELOG.md`, formato Keep a Changelog, entradas fechadas por versión | `CHANGELOG.md` |
