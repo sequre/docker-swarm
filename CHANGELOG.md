@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Correcciones
+- **`Connection#log_event` cumple el contrato del evento de log del fleet** (#55, `sequre/hefesto` ADR-132): todos los niveles arman el `Hash` dentro del bloque (antes sólo `debug`; `info` y `error` lo armaban aunque el nivel estuviera apagado) y el evento ya no lleva las claves `nil` (p. ej. un `query: nil`). Los eventos y sus claves no cambian. — @gedera
+
 ## [1.0.0] — 2026-12-02
 
 ### ⚠️ Cambios de comportamiento — requiere un logger que tape (major)

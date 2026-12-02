@@ -3,7 +3,18 @@
 require "spec_helper"
 
 RSpec.describe DockerSwarm::Connection do
-  let(:logger) { instance_double(Logger, level: Logger::INFO) }
+  # Logger real que guarda [severidad, Hash] de cada evento, sin formatear.
+  let(:logged) { [] }
+  let(:logger) do
+    entries = logged
+    Logger.new(StringIO.new).tap do |l|
+      l.level = Logger::INFO
+      l.formatter = lambda do |severity, _time, _prog, msg|
+        entries << [ severity, msg ]
+        ""
+      end
+    end
+  end
   let(:socket_path) { "unix:///var/run/docker.sock" }
   let(:connection) { described_class.new(socket_path, logger) }
   let(:excon_double) { instance_double(Excon::Connection) }
@@ -12,16 +23,46 @@ RSpec.describe DockerSwarm::Connection do
   before do
     allow(Excon).to receive(:new).and_return(excon_double)
     allow(excon_double).to receive(:request).and_return(response_double)
-    allow(logger).to receive(:info)
-    allow(logger).to receive(:error)
-    allow(logger).to receive(:debug)
+  end
+
+  def event(name)
+    logged.map(&:last).find { |msg| msg.is_a?(Hash) && msg[:event] == name }
   end
 
   describe "#request" do
-    it "loguea el éxito como un Hash" do
-      expect(logger).to receive(:info)
-        .with(hash_including(component: "docker_swarm.connection", event: "request_success", source: "http"))
+    it "loguea el éxito como un Hash, con component y event primero" do
       connection.request(method: :get, path: "/info")
+
+      severity, payload = logged.find { |_, msg| msg[:event] == "request_success" }
+      expect(severity).to eq("INFO")
+      expect(payload).to include(component: "docker_swarm.connection", event: "request_success", source: "http",
+                                 method: :get, path: "/info", http_status: 200)
+      expect(payload.keys.first(2)).to eq(%i[component event])
+    end
+
+    # Contrato del evento (sequre/hefesto conventions/logging.md, #55): las claves nil se omiten.
+    it "no manda claves nil al logger" do
+      connection.request(method: :get, path: "/info", query: nil, body: nil)
+
+      expect(event("request_success")).not_to include(:query, :request_body)
+      expect(event("request_success").values).not_to include(nil)
+    end
+
+    it "no arma el Hash del evento si el nivel está apagado" do
+      logger.level = Logger::WARN
+      allow(connection).to receive(:log_payload).and_call_original
+
+      connection.request(method: :get, path: "/info")
+
+      expect(connection).not_to have_received(:log_payload)
+    end
+
+    it "control: con el nivel prendido, arma el Hash del evento" do
+      allow(connection).to receive(:log_payload).and_call_original
+
+      connection.request(method: :get, path: "/info")
+
+      expect(connection).to have_received(:log_payload).with("request_success", anything)
     end
 
     it "marks GET requests as idempotent with retries" do
@@ -41,8 +82,9 @@ RSpec.describe DockerSwarm::Connection do
 
     # Tapar es del logger del servicio (exis_ray, ADR-131): la gema le pasa el valor completo.
     it "le pasa los valores completos al logger, sin tapar" do
-      expect(logger).to receive(:info).with(hash_including(password: "secret123"))
       connection.request(method: :post, path: "/auth", password: "secret123")
+
+      expect(event("request_success")).to include(password: "secret123")
     end
 
     # El header con la credencial debe llegar a Excon...
@@ -56,23 +98,26 @@ RSpec.describe DockerSwarm::Connection do
 
     # ...y le llega completo al logger del servicio, que es el que lo tapa (exis_ray: la clave contiene "auth").
     it "le pasa X-Registry-Auth al logger en el log de éxito" do
-      expect(logger).to receive(:info).with(hash_including(headers: { "X-Registry-Auth" => "opaque-cred" }))
       connection.request(method: :post, path: "/services/create",
                          headers: { "X-Registry-Auth" => "opaque-cred" })
+
+      expect(event("request_success")).to include(headers: { "X-Registry-Auth" => "opaque-cred" })
     end
 
     it "le pasa X-Registry-Auth al logger en el log de fallo" do
       allow(excon_double).to receive(:request).and_raise(Excon::Error::Socket.new(Exception.new("fail")))
-      expect(logger).to receive(:error).with(hash_including(headers: { "X-Registry-Auth" => "opaque-cred" }))
       expect do
         connection.request(method: :post, path: "/services/create",
                            headers: { "X-Registry-Auth" => "opaque-cred" })
       end.to raise_error(DockerSwarm::Error::Communication)
+
+      expect(event("request_failure")).to include(headers: { "X-Registry-Auth" => "opaque-cred" })
     end
 
     it "includes duration_s in logs" do
-      expect(logger).to receive(:info).with(hash_including(duration_s: kind_of(Numeric)))
       connection.request(method: :get, path: "/info")
+
+      expect(event("request_success")[:duration_s]).to be_a(Numeric)
     end
 
     # El cliente Excon NO debe recibir debug_* ni logger — su instrumentor
@@ -88,28 +133,25 @@ RSpec.describe DockerSwarm::Connection do
     end
 
     it "loguea el payload como request_body, como Hash y no como el body del log" do
-      expect(logger).to receive(:info) do |payload|
-        expect(payload).to include(request_body: { "Name" => "db", "Data" => "c2VjcmV0" })
-        expect(payload).not_to have_key(:body)
-      end
       connection.request(method: :post, path: "/secrets/create", body: { "Name" => "db", "Data" => "c2VjcmV0" })
+
+      expect(event("request_success")).to include(request_body: { "Name" => "db", "Data" => "c2VjcmV0" })
+      expect(event("request_success")).not_to have_key(:body)
     end
 
-    it "no arma el log de debug si el nivel no lo pide" do
-      expect(logger).not_to receive(:debug)
+    it "no loguea request_started si el nivel no es debug" do
       connection.request(method: :get, path: "/info")
+
+      expect(event("request_started")).to be_nil
     end
 
-    # Lo que recibe el logger se verifica afuera del stub: adentro, un error lo atraparía el rescue de log_event.
-    it "arma el log de debug en bloque cuando el nivel lo pide" do
-      allow(logger).to receive(:level).and_return(Logger::DEBUG)
-      received = nil
-      allow(logger).to receive(:debug) { |*args, &block| received = { args: args, block: block } }
-
+    it "loguea request_started en debug cuando el nivel lo pide" do
+      logger.level = Logger::DEBUG
       connection.request(method: :get, path: "/info")
 
-      expect(received[:args]).to be_empty
-      expect(received[:block].call).to include(event: "request_started", path: "/info")
+      severity, payload = logged.find { |_, msg| msg[:event] == "request_started" }
+      expect(severity).to eq("DEBUG")
+      expect(payload).to include(path: "/info")
     end
 
     it "no corta la request si el logger falla" do
@@ -131,8 +173,9 @@ RSpec.describe DockerSwarm::Connection do
       it "logs failure events" do
         allow(excon_double).to receive(:request).and_raise(Excon::Error::Socket.new(Exception.new("fail")))
 
-        expect(logger).to receive(:error).with(hash_including(event: "request_failure"))
         expect { connection.request(method: :get, path: "/fail") }.to raise_error(DockerSwarm::Error::Communication)
+
+        expect(logged.find { |_, msg| msg[:event] == "request_failure" }&.first).to eq("ERROR")
       end
 
       it "unwraps DockerSwarm errors" do
@@ -144,11 +187,11 @@ RSpec.describe DockerSwarm::Connection do
         allow(excon_error).to receive(:cause).and_return(ds_error)
         allow(excon_double).to receive(:request).and_raise(excon_error)
 
-        expect(logger).to receive(:error) do |payload|
-          expect(payload).to include("exception.type": "DockerSwarm::Error::Conflict", "exception.message": "already exists")
-          expect(payload).not_to include(:error, :message)
-        end
         expect { connection.request(method: :get, path: "/fail") }.to raise_error(DockerSwarm::Error::Conflict)
+
+        expect(event("request_failure"))
+          .to include("exception.type": "DockerSwarm::Error::Conflict", "exception.message": "already exists")
+        expect(event("request_failure")).not_to include(:error, :message)
       end
     end
   end
